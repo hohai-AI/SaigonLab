@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trình tạo Prompt — Trợ lý viết câu lệnh AI cho cán bộ cơ sở</title>
+<style>
+  :root{
+    --navy:#14315E; --blue:#2563EB; --blue-d:#1D4ED8; --blue-lt:#EAF1FC; --blue-bd:#C7DBF7;
+    --red:#C8102E; --red-lt:#FBE7EB; --red-bd:#F2C2CB;
+    --green:#0F8A4D; --green-lt:#E2F4EA;
+    --ink:#16243B; --slate:#475569; --muted:#8A97A8; --line:#E3E8F0;
+    --paper:#FFFFFF; --canvas:#F4F6FB; --card:#FBFCFE;
+    --c1:#2563EB; --c2:#14315E; --c3:#0E7C86; --c4:#B45309; --c5:#6D28D9; --c6:#047857;
+    --radius:14px; --shadow:0 10px 30px rgba(20,49,94,.08);
+    --font:"Segoe UI", system-ui, -apple-system, "Roboto", "Calibri", "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{font-family:var(--font); color:var(--ink); background:var(--canvas); line-height:1.5; -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 18px 120px;}
+  a{color:var(--blue-d);}
+
+  /* ---------- Header ---------- */
+  header.top{padding:26px 0 14px;}
+  .eyebrow{font-size:12px; font-weight:700; letter-spacing:2.5px; color:var(--blue); text-transform:uppercase;}
+  h1{font-size:30px; line-height:1.12; font-weight:800; color:var(--navy); margin:6px 0 4px; letter-spacing:-.3px;}
+  .lede{font-size:15px; color:var(--slate); max-width:760px;}
+  .safety{display:flex; gap:10px; align-items:flex-start; margin-top:16px; background:var(--red-lt); border:1px solid var(--red-bd);
+          border-radius:12px; padding:10px 14px; font-size:13px; color:#7a1020;}
+  .safety svg{flex:0 0 auto; margin-top:1px;}
+  .safety b{color:var(--red);}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex; gap:6px; margin:18px 0 16px; border-bottom:2px solid var(--line); flex-wrap:wrap;}
+  .tab{appearance:none; border:0; background:none; font-family:inherit; font-size:14.5px; font-weight:700; color:var(--muted);
+       padding:10px 14px; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; border-radius:8px 8px 0 0;}
+  .tab:hover{color:var(--navy); background:#fff;}
+  .tab[aria-selected="true"]{color:var(--navy); border-bottom-color:var(--blue);}
+  .tab:focus-visible{outline:3px solid var(--blue-bd); outline-offset:2px;}
+
+  .panel{display:none;}
+  .panel.active{display:block;}
+
+  /* ---------- Builder layout ---------- */
+  .builder{display:grid; grid-template-columns:1fr 400px; gap:22px; align-items:start;}
+  @media (max-width:980px){ .builder{grid-template-columns:1fr;} }
+
+  .section-label{font-size:12px; font-weight:800; letter-spacing:1.5px; text-transform:uppercase; color:var(--slate); margin:2px 0 10px;}
+
+  /* task picker */
+  .tasks{display:grid; grid-template-columns:repeat(2,1fr); gap:10px;}
+  @media (min-width:560px){ .tasks{grid-template-columns:repeat(3,1fr);} }
+  .task{appearance:none; text-align:left; font-family:inherit; cursor:pointer; background:var(--paper); border:1.5px solid var(--line);
+        border-radius:12px; padding:11px 12px; display:flex; gap:10px; align-items:center; transition:border-color .15s, box-shadow .15s, background .15s;}
+  .task:hover{border-color:var(--blue-bd); box-shadow:var(--shadow);}
+  .task[aria-pressed="true"]{border-color:var(--blue); background:var(--blue-lt);}
+  .task:focus-visible{outline:3px solid var(--blue-bd); outline-offset:2px;}
+  .task .dot{flex:0 0 auto; width:30px; height:30px; border-radius:9px; background:var(--blue-lt); color:var(--blue);
+             display:grid; place-items:center;}
+  .task .dot svg{width:17px; height:17px;}
+  .task .tname{font-size:13.5px; font-weight:700; color:var(--navy); line-height:1.2;}
+
+  /* component cards */
+  .blocks{margin-top:22px; display:flex; flex-direction:column; gap:14px;}
+  .block{background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px 16px; box-shadow:0 2px 8px rgba(20,49,94,.04);}
+  .block-head{display:flex; align-items:center; gap:10px; margin-bottom:4px;}
+  .num{flex:0 0 auto; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:800; font-size:13px;}
+  .b1 .num{background:var(--c1);} .b2 .num{background:var(--c2);} .b3 .num{background:var(--c3);}
+  .b4 .num{background:var(--c4);} .b5 .num{background:var(--c5);} .b6 .num{background:var(--c6);}
+  .block-head .title{font-size:15px; font-weight:800; color:var(--navy);}
+  .hint{font-size:12.5px; color:var(--muted); margin:0 0 9px 36px;}
+  textarea, input[type=text]{width:100%; font-family:inherit; font-size:14px; color:var(--ink); background:#fff;
+      border:1.5px solid var(--line); border-radius:10px; padding:9px 11px; resize:vertical; line-height:1.45;}
+  textarea:focus, input[type=text]:focus{outline:none; border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-bd);}
+  textarea{min-height:48px;}
+  .field-mini{font-size:12px; font-weight:700; color:var(--slate); margin:10px 0 5px;}
+  .row3{display:grid; grid-template-columns:1fr; gap:10px;}
+  @media(min-width:560px){ .row3{grid-template-columns:1fr 1fr;} }
+
+  /* chips */
+  .chips{display:flex; flex-wrap:wrap; gap:7px; margin-top:9px;}
+  .chip{appearance:none; cursor:pointer; font-family:inherit; font-size:12.5px; font-weight:600; color:var(--blue-d);
+        background:var(--blue-lt); border:1px solid var(--blue-bd); border-radius:999px; padding:4px 11px; transition:background .12s;}
+  .chip:hover{background:#dcebff;}
+  .chip:focus-visible{outline:3px solid var(--blue-bd); outline-offset:2px;}
+  .checks{display:flex; flex-direction:column; gap:8px; margin-top:6px;}
+  .check{display:flex; gap:9px; align-items:flex-start; font-size:13.5px; color:var(--ink); cursor:pointer;}
+  .check input{width:18px; height:18px; margin-top:1px; accent-color:var(--green); flex:0 0 auto;}
+
+  /* ---------- Preview ---------- */
+  .preview{position:sticky; top:14px;}
+  @media (max-width:980px){ .preview{position:static;} }
+  .pv-card{background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;}
+  .pv-head{background:var(--navy); color:#fff; padding:13px 16px; display:flex; align-items:center; justify-content:space-between;}
+  .pv-head .t{font-size:14px; font-weight:800; letter-spacing:.3px;}
+  .pv-head .cnt{font-size:12px; color:#bcd0ee;}
+  .meter{display:flex; gap:4px; padding:12px 16px 6px;}
+  .seg{height:7px; flex:1; border-radius:4px; background:var(--line);}
+  .seg.on1{background:var(--c1);} .seg.on2{background:var(--c2);} .seg.on3{background:var(--c3);}
+  .seg.on4{background:var(--c4);} .seg.on5{background:var(--c5);} .seg.on6{background:var(--c6);}
+  .meter-lbl{font-size:12px; color:var(--slate); padding:0 16px 8px; font-weight:600;}
+
+  .viewtoggle{display:flex; gap:6px; padding:0 16px 10px;}
+  .vt{appearance:none; border:1px solid var(--line); background:#fff; font-family:inherit; font-size:12.5px; font-weight:700;
+      color:var(--slate); padding:6px 11px; border-radius:8px; cursor:pointer;}
+  .vt[aria-pressed="true"]{background:var(--blue-lt); border-color:var(--blue-bd); color:var(--blue-d);}
+  .vt:focus-visible{outline:3px solid var(--blue-bd); outline-offset:2px;}
+
+  .pv-body{padding:4px 16px 16px; max-height:46vh; overflow:auto;}
+  @media (max-width:980px){ .pv-body{max-height:none;} }
+  .pv-empty{color:var(--muted); font-size:13.5px; padding:18px 2px; text-align:center;}
+  /* structured view */
+  .seg-line{margin:0 0 11px; padding-left:12px; border-left:3px solid var(--line);}
+  .seg-line .lab{display:inline-block; font-size:10.5px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; padding:1px 7px;
+                 border-radius:6px; color:#fff; margin-bottom:3px;}
+  .seg-line .txt{font-size:13.5px; color:var(--ink); white-space:pre-wrap;}
+  .L1{background:var(--c1);} .L2{background:var(--c2);} .L3{background:var(--c3);}
+  .L4{background:var(--c4);} .L5{background:var(--c5);} .L6{background:var(--c6);}
+  .B1{border-color:var(--c1);} .B2{border-color:var(--c2);} .B3{border-color:var(--c3);}
+  .B4{border-color:var(--c4);} .B5{border-color:var(--c5);} .B6{border-color:var(--c6);}
+  /* plain view */
+  .plain{font-size:14px; line-height:1.6; color:var(--ink); white-space:pre-wrap;}
+
+  .pv-actions{display:flex; gap:8px; padding:12px 16px 14px; border-top:1px solid var(--line); flex-wrap:wrap;}
+  .btn{appearance:none; cursor:pointer; font-family:inherit; font-weight:700; font-size:13.5px; border-radius:10px; padding:10px 14px;
+       border:1.5px solid transparent; display:inline-flex; align-items:center; gap:7px;}
+  .btn-primary{background:var(--blue); color:#fff;}
+  .btn-primary:hover{background:var(--blue-d);}
+  .btn-ghost{background:#fff; border-color:var(--line); color:var(--slate);}
+  .btn-ghost:hover{border-color:var(--blue-bd); color:var(--navy);}
+  .btn:focus-visible{outline:3px solid var(--blue-bd); outline-offset:2px;}
+  .pv-note{font-size:11.5px; color:var(--muted); padding:0 16px 14px; display:flex; gap:7px; align-items:flex-start;}
+
+  /* ---------- Library ---------- */
+  .lib{display:grid; grid-template-columns:1fr; gap:14px;}
+  @media(min-width:760px){ .lib{grid-template-columns:1fr 1fr;} }
+  .lib-card{background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:15px 16px; box-shadow:0 2px 8px rgba(20,49,94,.04); display:flex; flex-direction:column;}
+  .lib-card h3{margin:0 0 8px; font-size:15px; color:var(--navy); display:flex; gap:9px; align-items:center;}
+  .lib-card h3 .pin{width:26px;height:26px;border-radius:8px;background:var(--blue-lt);color:var(--blue);display:grid;place-items:center;flex:0 0 auto;}
+  .lib-card h3 .pin svg{width:15px;height:15px;}
+  .lib-text{font-size:12.5px; color:var(--slate); line-height:1.55; background:var(--canvas); border:1px solid var(--line);
+            border-radius:10px; padding:10px 12px; flex:1; white-space:pre-wrap; max-height:180px; overflow:auto;}
+  .lib-actions{display:flex; gap:8px; margin-top:11px;}
+
+  /* ---------- Tips ---------- */
+  .tip-grid{display:grid; grid-template-columns:1fr; gap:14px;}
+  @media(min-width:760px){ .tip-grid{grid-template-columns:1fr 1fr;} }
+  .tip{background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; box-shadow:0 2px 8px rgba(20,49,94,.04);}
+  .tip h3{margin:0 0 10px; font-size:16px; color:var(--navy);}
+  .formula{display:flex; flex-direction:column; gap:9px;}
+  .frow{display:flex; gap:11px; align-items:flex-start;}
+  .frow .n{flex:0 0 auto;width:24px;height:24px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:grid;place-items:center;}
+  .frow .ft b{color:var(--navy);} .frow .ft{font-size:13.5px; color:var(--slate);}
+  .tip ul{margin:0; padding-left:20px;} .tip li{font-size:13.5px; color:var(--ink); margin-bottom:7px;}
+  .callout{background:var(--blue-lt); border:1px solid var(--blue-bd); border-radius:12px; padding:12px 14px; font-size:13.5px; color:var(--navy); margin-top:6px;}
+  .callout b{color:var(--blue-d);}
+
+  footer.foot{margin-top:34px; padding-top:16px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+
+  /* mobile sticky copy bar */
+  .mobilebar{position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line);
+             padding:10px 16px; display:none; gap:10px; box-shadow:0 -6px 18px rgba(20,49,94,.08); z-index:30;}
+  .mobilebar .btn{flex:1; justify-content:center;}
+  @media (max-width:980px){ .mobilebar{display:flex;} .wrap{padding-bottom:84px;} }
+
+  /* toast */
+  .toast{position:fixed; left:50%; bottom:96px; transform:translateX(-50%) translateY(20px); background:var(--navy); color:#fff;
+         padding:11px 18px; border-radius:999px; font-size:13.5px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:50;}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  @media (max-width:980px){ .toast{bottom:84px;} }
+
+  @media (prefers-reduced-motion: reduce){ *{transition:none!important; animation:none!important;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">SAIGONLAB · Phòng thực hành AI</div>
+    <h1>Trình tạo Prompt</h1>
+    <p class="lede">Công cụ giúp cán bộ viết câu lệnh cho AI theo cấu trúc đầy đủ 6 thành phần. Chọn loại công việc, điền các ô gợi ý, prompt sẽ tự ghép — bấm <b>Sao chép</b> rồi dán vào ChatGPT, Gemini…</p>
+    <div class="safety">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C8102E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg>
+      <div><b>An toàn:</b> Không nhập bí mật nhà nước, dữ liệu cá nhân thật, tài khoản/mật khẩu. AI chỉ tạo bản nháp — bạn kiểm chứng và chịu trách nhiệm về nội dung cuối cùng.</div>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Khu vực công cụ">
+    <button class="tab" role="tab" id="tab-build" aria-controls="panel-build" aria-selected="true">Soạn prompt</button>
+    <button class="tab" role="tab" id="tab-lib" aria-controls="panel-lib" aria-selected="false">Thư viện mẫu</button>
+    <button class="tab" role="tab" id="tab-tips" aria-controls="panel-tips" aria-selected="false">Mẹo viết prompt</button>
+  </div>
+
+  <!-- ============ BUILD ============ -->
+  <section class="panel active" id="panel-build" role="tabpanel" aria-labelledby="tab-build">
+    <div class="builder">
+      <div class="left">
+        <div class="section-label">1 · Chọn loại công việc (tự điền gợi ý)</div>
+        <div class="tasks" id="taskGrid"></div>
+
+        <div class="blocks" id="blocks"></div>
+      </div>
+
+      <aside class="preview">
+        <div class="pv-card">
+          <div class="pv-head"><span class="t">Prompt của bạn</span><span class="cnt" id="cnt">0/6 thành phần</span></div>
+          <div class="meter" id="meter">
+            <div class="seg" data-i="1"></div><div class="seg" data-i="2"></div><div class="seg" data-i="3"></div>
+            <div class="seg" data-i="4"></div><div class="seg" data-i="5"></div><div class="seg" data-i="6"></div>
+          </div>
+          <div class="meter-lbl" id="meterLbl">Hãy bắt đầu bằng việc chọn loại công việc ở bên trái.</div>
+          <div class="viewtoggle">
+            <button class="vt" id="vtStruct" aria-pressed="true">Theo cấu trúc</button>
+            <button class="vt" id="vtPlain" aria-pressed="false">Văn bản liền</button>
+          </div>
+          <div class="pv-body" id="pvBody"><div class="pv-empty">Chưa có nội dung. Điền các ô bên trái để xem prompt hình thành tại đây.</div></div>
+          <div class="pv-actions">
+            <button class="btn btn-primary" id="copyBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Sao chép prompt
+            </button>
+            <button class="btn btn-ghost" id="dlBtn">Tải .txt</button>
+            <button class="btn btn-ghost" id="resetBtn">Làm lại</button>
+          </div>
+          <div class="pv-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8A97A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <span>Mẹo: chạy thử rồi tinh chỉnh; yêu cầu AI nêu chỗ còn thiếu dữ liệu thay vì tự suy diễn.</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ LIBRARY ============ -->
+  <section class="panel" id="panel-lib" role="tabpanel" aria-labelledby="tab-lib">
+    <div class="section-label">Prompt mẫu dùng ngay — bấm “Mở trong trình tạo” để tuỳ chỉnh</div>
+    <div class="lib" id="libGrid"></div>
+  </section>
+
+  <!-- ============ TIPS ============ -->
+  <section class="panel" id="panel-tips" role="tabpanel" aria-labelledby="tab-tips">
+    <div class="tip-grid">
+      <div class="tip">
+        <h3>Công thức 6 thành phần</h3>
+        <div class="formula">
+          <div class="frow"><span class="n" style="background:var(--c1)">1</span><span class="ft"><b>Vai trò</b> — cho AI “nhập vai” đúng nghề: “Bạn là chuyên viên văn phòng Đảng ủy xã…”.</span></div>
+          <div class="frow"><span class="n" style="background:var(--c2)">2</span><span class="ft"><b>Nhiệm vụ</b> — nói rõ việc cần làm: soạn, tóm tắt, tổng hợp, thiết kế…</span></div>
+          <div class="frow"><span class="n" style="background:var(--c3)">3</span><span class="ft"><b>Mục tiêu</b> — làm để phục vụ ai, đạt điều gì.</span></div>
+          <div class="frow"><span class="n" style="background:var(--c4)">4</span><span class="ft"><b>Bối cảnh</b> — tình hình, đối tượng đọc, phạm vi.</span></div>
+          <div class="frow"><span class="n" style="background:var(--c5)">5</span><span class="ft"><b>Dữ liệu đầu vào</b> — dán/đính kèm tài liệu, số liệu (đã ẩn thông tin nhạy cảm).</span></div>
+          <div class="frow"><span class="n" style="background:var(--c6)">6</span><span class="ft"><b>Yêu cầu đầu ra</b> — định dạng, độ dài, văn phong và lưu ý kiểm soát.</span></div>
+        </div>
+      </div>
+      <div class="tip">
+        <h3>Sáu kỹ thuật nâng cao</h3>
+        <ul>
+          <li><b>Cung cấp ví dụ mẫu</b> để AI bắt chước đúng định dạng, văn phong.</li>
+          <li><b>Hướng dẫn từng bước</b> cho việc phân tích, tổng hợp phức tạp.</li>
+          <li><b>Phân tích đa chiều</b>: yêu cầu nhiều góc nhìn cho một vấn đề.</li>
+          <li><b>Lùi lại nhìn tổng thể</b>: hỏi nguyên lý chung trước khi đi vào chi tiết.</li>
+          <li><b>Bổ sung bối cảnh dài</b>: dán tài liệu nền để AI hiểu đúng.</li>
+          <li><b>Yêu cầu tự kiểm tra</b>: nhờ AI rà lỗi và nêu điểm chưa chắc chắn.</li>
+        </ul>
+      </div>
+      <div class="tip">
+        <h3>Tránh “ảo giác” (AI bịa)</h3>
+        <ul>
+          <li>Thêm câu: “Nếu thiếu dữ liệu, hãy nêu rõ thay vì tự suy diễn”.</li>
+          <li>Yêu cầu AI <b>trích dẫn nguồn cụ thể</b> với số liệu, căn cứ.</li>
+          <li>Luôn <b>đối chiếu lại</b> tên riêng, con số, thời gian với tài liệu gốc.</li>
+        </ul>
+        <div class="callout"><b>Nhớ:</b> mọi đầu ra của AI chỉ là <b>bản nháp đầu tiên</b> — phải kiểm chứng và chỉnh lý trước khi trình hoặc đăng.</div>
+      </div>
+      <div class="tip">
+        <h3>Quy tắc an toàn khi dùng AI</h3>
+        <ul>
+          <li><b>3 KHÔNG:</b> không nhập dữ liệu mật • không tin kết quả ngay • không sao chép nguyên văn.</li>
+          <li><b>2 CÓ:</b> có kiểm chứng nguồn • có người phê duyệt.</li>
+          <li><b>1 QUY TRÌNH:</b> Giao việc → Kiểm chứng → Chỉnh lý → Phê duyệt.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Phòng thực hành AI · Trung tâm đào tạo SAIGONLAB</span>
+    <span>Công cụ chạy ngoại tuyến — có thể lưu file và mở trên mọi trình duyệt.</span>
+  </footer>
+</div>
+
+<div class="mobilebar">
+  <button class="btn btn-primary" id="copyBtnM" style="flex:2">Sao chép prompt</button>
+  <button class="btn btn-ghost" id="toPreviewM">Xem prompt</button>
+</div>
+<div class="toast" id="toast">Đã sao chép prompt</div>
+
+<script>
+/* ---------- Icons (inline) ---------- */
+const ICO = {
+  report:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
+  minutes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>',
+  plan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+  summary:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+  merge:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18M3 9h18M7 14h10M10 19h4"/></svg>',
+  news:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v14a2 2 0 0 0 2 2H5a2 2 0 0 1-2-2z"/><path d="M19 7h1a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2"/><path d="M7 7h7M7 11h7M7 15h4"/></svg>',
+  poster:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>',
+  video:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></svg>',
+  slide:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg>',
+  research:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>'
+};
+
+/* ---------- Component definitions ---------- */
+const COMPS = [
+  {key:'role',    n:1, title:'Vai trò',           hint:'Cho AI nhập vai đúng nghề.',                    ph:'Bạn là ai? VD: chuyên viên văn phòng Đảng ủy xã',
+   chips:['chuyên viên văn phòng Đảng ủy xã','báo cáo viên cơ sở','cán bộ tham mưu','biên tập viên fanpage cơ sở','cán bộ phụ trách an toàn thông tin']},
+  {key:'task',    n:2, title:'Nhiệm vụ',          hint:'Việc cụ thể cần AI làm (bắt đầu bằng động từ).', ph:'Hãy làm gì? VD: soạn dự thảo báo cáo sơ kết 6 tháng', chips:[]},
+  {key:'goal',    n:3, title:'Mục tiêu',          hint:'Làm để phục vụ ai, đạt điều gì.',               ph:'VD: giúp Thường trực Đảng ủy nắm nhanh kết quả', chips:[]},
+  {key:'context', n:4, title:'Bối cảnh',          hint:'Tình hình, đối tượng đọc, phạm vi.',            ph:'VD: đối tượng đọc là…; văn phong hành chính',
+   chips:['Thường trực Đảng ủy','cán bộ, đảng viên','người dân','người cao tuổi','đoàn viên thanh niên'], chipPrefix:'đối tượng đọc là '},
+  {key:'data',    n:5, title:'Dữ liệu đầu vào',   hint:'Dán/đính kèm tài liệu, số liệu (đã ẩn thông tin nhạy cảm).', ph:'Dán dữ liệu, hoặc ghi: [đính kèm tài liệu]', chips:[]},
+];
+const OUT = {
+  format:{label:'Định dạng / cấu trúc', ph:'VD: chia 4 phần…; dạng bảng; gạch đầu dòng',
+          chips:['văn xuôi','gạch đầu dòng','dạng bảng','có tiêu đề các phần']},
+  length:{label:'Độ dài', ph:'VD: khoảng 1 trang',
+          chips:['dưới 200 chữ','khoảng 150 chữ','300–400 chữ','khoảng 1 trang','5–7 câu']},
+  style: {label:'Văn phong', ph:'VD: hành chính, mạch lạc',
+          chips:['hành chính, trang trọng','gần gũi, dễ hiểu','ngắn gọn, súc tích']}
+};
+const NOTES = [
+  {key:'noDeduce',   text:'Nếu thiếu dữ liệu, hãy nêu rõ thay vì tự suy diễn.'},
+  {key:'selfCheck',  text:'Hãy tự kiểm tra lại các điểm dễ sai trước khi đưa ra kết quả.'},
+  {key:'noFabricate',text:'Không bịa số liệu, căn cứ hoặc trích dẫn.'}
+];
+
+/* ---------- Task presets ---------- */
+const TASKS = [
+  {id:'bao_cao', label:'Báo cáo sơ kết / tổng kết', icon:'report',
+   role:'chuyên viên văn phòng Đảng ủy xã',
+   task:'soạn dự thảo báo cáo sơ kết 6 tháng đầu năm 2026',
+   goal:'giúp Thường trực Đảng ủy nắm nhanh kết quả và định hướng nhiệm vụ',
+   context:'đối tượng đọc là Thường trực Đảng ủy; văn phong hành chính, cấp cơ sở',
+   data:'[Dán số liệu 6 tháng tại đây, ví dụ theo Mẫu 02]',
+   format:'chia 4 phần: (1) kết quả nổi bật; (2) hạn chế và nguyên nhân; (3) nhiệm vụ trọng tâm 6 tháng cuối năm; (4) đề xuất, kiến nghị; kèm bảng tóm tắt số liệu',
+   length:'khoảng 1–2 trang', style:'hành chính, mạch lạc',
+   notes:{noDeduce:true,selfCheck:false,noFabricate:true}},
+  {id:'bien_ban', label:'Biên bản → thông báo kết luận', icon:'minutes',
+   role:'cán bộ văn phòng cấp xã',
+   task:'soạn thông báo kết luận cuộc họp dựa trên biên bản tôi cung cấp',
+   goal:'ra thông báo nhanh, rõ việc, rõ người, rõ hạn',
+   context:'giữ đúng nội dung biên bản gốc, không thêm dữ kiện mới',
+   data:'[Dán nội dung biên bản họp tại đây]',
+   format:'gồm: 1) Đánh giá chung; 2) Nhiệm vụ trọng tâm; 3) Phân công thực hiện; 4) Tổ chức theo dõi, báo cáo; kèm bảng: Nhiệm vụ – Người phụ trách – Thời hạn',
+   length:'khoảng 400–600 chữ', style:'hành chính',
+   notes:{noDeduce:true,selfCheck:false,noFabricate:true}},
+  {id:'ke_hoach', label:'Kế hoạch công tác', icon:'plan',
+   role:'chuyên viên tham mưu cấp xã',
+   task:'soạn dự thảo kế hoạch tổ chức “Ngày Chủ nhật xanh” tại địa phương trong tháng tới',
+   goal:'có một kế hoạch triển khai được ngay, phân công rõ ràng',
+   context:'phù hợp điều kiện thực tế ở cơ sở',
+   data:'[Nêu quy mô, thời gian, lực lượng dự kiến nếu có]',
+   format:'gồm các mục: căn cứ; mục tiêu; nội dung hoạt động; phân công; tiến độ; thông tin tuyên truyền; kinh phí/nguồn lực; rủi ro và biện pháp xử lý',
+   length:'khoảng 1 trang', style:'hành chính, dễ chỉnh sửa',
+   notes:{noDeduce:true,selfCheck:false,noFabricate:false}},
+  {id:'tom_tat', label:'Tóm tắt tài liệu chỉ đạo', icon:'summary',
+   role:'báo cáo viên cấp cơ sở',
+   task:'tóm tắt tài liệu tôi cung cấp cho cán bộ, đoàn thể ở xã',
+   goal:'giúp người nghe nắm nhanh nội dung cốt lõi để quán triệt',
+   context:'đối tượng là cán bộ cơ sở; cần cả bản để đọc và bản để nói',
+   data:'[Dán nội dung tài liệu cần tóm tắt tại đây]',
+   format:'nêu 5 ý trọng tâm, 3 điểm cần lưu ý khi triển khai và 3 câu hỏi gợi mở thảo luận; sau đó rút thành đoạn mở đầu 90 giây và 5 gạch đầu dòng',
+   length:'khoảng 500–700 chữ', style:'rõ ràng, dễ nói',
+   notes:{noDeduce:true,selfCheck:false,noFabricate:true}},
+  {id:'tong_hop', label:'Tổng hợp ý kiến nhiều nguồn', icon:'merge',
+   role:'cán bộ tham mưu truyền thông số cấp xã',
+   task:'tổng hợp ý kiến góp ý từ các nguồn tôi cung cấp và đề xuất kiến nghị',
+   goal:'rút ra vấn đề trọng tâm để tham mưu cho lãnh đạo',
+   context:'nguồn gồm ý kiến họp dân, fanpage, phiếu góp ý (đã ẩn thông tin nhạy cảm)',
+   data:'[Dán/đính kèm các nguồn ý kiến tại đây]',
+   format:'lập bảng 4 cột: Nhóm vấn đề – Ý kiến tiêu biểu – Tần suất lặp lại – Hàm ý/đề xuất; sau đó viết đoạn kiến nghị nêu 3 vấn đề, 3 giải pháp, 2 lưu ý',
+   length:'đoạn kiến nghị khoảng 500 chữ', style:'tham mưu, súc tích',
+   notes:{noDeduce:true,selfCheck:true,noFabricate:true}},
+  {id:'tin_bai', label:'Tin / bài tuyên truyền', icon:'news',
+   role:'biên tập viên fanpage cơ sở',
+   task:'viết nội dung tuyên truyền phòng chống lừa đảo trực tuyến cho người dân',
+   goal:'người dân dễ hiểu, dễ nhớ và biết cách tự bảo vệ',
+   context:'đăng trên fanpage xã; gần gũi, không giật gân, không hù doạ',
+   data:'[Thông điệp chính: không cung cấp OTP, không bấm link lạ, xác minh qua số điện thoại chính thức]',
+   format:'tạo 3 phiên bản: 1 tin ngắn ~150 chữ; 1 bài fanpage 300–400 chữ kèm 3 khuyến nghị hành động; 5 khẩu hiệu dưới 12 từ',
+   length:'', style:'gần gũi, đúng định hướng',
+   notes:{noDeduce:false,selfCheck:false,noFabricate:true}},
+  {id:'poster', label:'Prompt thiết kế poster (Canva)', icon:'poster',
+   role:'',
+   task:'tạo một poster dọc tuyên truyền phòng chống lừa đảo trực tuyến cho người dân xã',
+   goal:'poster dễ đọc trên điện thoại và in được khổ A4/A3',
+   context:'đối tượng có cả người cao tuổi nên chữ phải to, rõ',
+   data:'[Thông điệp: Không cung cấp OTP – Không bấm link lạ – Luôn xác minh nguồn chính thức]',
+   format:'tông màu đỏ – xanh dương; biểu tượng điện thoại, tin nhắn, khiên bảo mật; tiêu đề lớn; 3 thông điệp phụ; phong cách hiện đại, tin cậy',
+   length:'', style:'hiện đại, dễ đọc',
+   notes:{noDeduce:false,selfCheck:false,noFabricate:false}},
+  {id:'kich_ban_video', label:'Kịch bản video 60 giây', icon:'video',
+   role:'biên tập viên truyền thông số cấp xã',
+   task:'viết kịch bản video tuyên truyền phòng chống lừa đảo trực tuyến',
+   goal:'video rõ ý, dễ nhớ, dựng nhanh được bằng Canva',
+   context:'phát trên fanpage và màn hình ở bộ phận một cửa',
+   data:'[Nêu 3 dấu hiệu nhận biết và 3 việc cần làm ngay]',
+   format:'chia bảng 5 cột: Thời lượng – Lời dẫn – Chữ trên màn hình – Cảnh minh hoạ – Mục đích; cuối cùng viết caption fanpage 120–150 chữ và 5 hashtag',
+   length:'tổng 45–60 giây', style:'ngắn gọn, câu chữ to rõ',
+   notes:{noDeduce:false,selfCheck:false,noFabricate:true}},
+  {id:'slide', label:'Dàn ý slide hội nghị', icon:'slide',
+   role:'trợ lý thuyết trình',
+   task:'xây dựng dàn ý slide cho chủ đề phòng chống lừa đảo trực tuyến cho người dân xã',
+   goal:'slide ít chữ, dễ thuyết trình tại hội nghị cấp xã',
+   context:'thời lượng trình bày khoảng 3 phút',
+   data:'[Nêu số liệu mở đầu và thông tin liên hệ địa phương nếu có]',
+   format:'6–8 slide, mỗi slide gồm tiêu đề + tối đa 3 ý (≤10 từ/ý) + gợi ý hình minh hoạ; kèm lời nói 2 câu cho mỗi slide',
+   length:'', style:'trang trọng, hiện đại',
+   notes:{noDeduce:false,selfCheck:false,noFabricate:false}},
+  {id:'nghien_cuu', label:'Nghiên cứu / phân tích văn bản', icon:'research',
+   role:'chuyên gia phân tích văn kiện của Đảng',
+   task:'phân tích tác động của Nghị quyết 57-NQ/TW đối với cấp xã và gợi ý chương trình hành động',
+   goal:'giúp cấp xã hiểu và triển khai đúng các nội dung liên quan',
+   context:'cần trích dẫn cụ thể nội dung liên quan trong văn bản',
+   data:'[Đính kèm hoặc nêu rõ văn bản cần phân tích]',
+   format:'nêu các nội dung liên quan đến cấp xã, trích dẫn cụ thể; sau đó đề xuất chương trình hành động để thực thi',
+   length:'', style:'phân tích, có dẫn chứng',
+   notes:{noDeduce:true,selfCheck:false,noFabricate:true}}
+];
+
+/* ---------- State ---------- */
+let state = {role:'',task:'',goal:'',context:'',data:'',format:'',length:'',style:'',
+             notes:{noDeduce:false,selfCheck:false,noFabricate:false}, taskId:null, view:'struct'};
+
+function lcFirst(s){ return s ? s.charAt(0).toLowerCase()+s.slice(1) : s; }
+
+/* ---------- Assemble ---------- */
+function segments(){
+  const segs=[];
+  if(state.role.trim())    segs.push({i:1,label:'Vai trò',   text:'Bạn là '+state.role.trim()+'.'});
+  if(state.task.trim())    segs.push({i:2,label:'Nhiệm vụ',  text:'Hãy '+lcFirst(state.task.trim())+'.'});
+  if(state.goal.trim())    segs.push({i:3,label:'Mục tiêu',  text:'Mục tiêu: '+state.goal.trim()+'.'});
+  if(state.context.trim()) segs.push({i:4,label:'Bối cảnh',  text:'Bối cảnh: '+state.context.trim()+'.'});
+  if(state.data.trim())    segs.push({i:5,label:'Dữ liệu',   text:'Dữ liệu: '+state.data.trim()});
+  // output
+  const parts=[];
+  if(state.format.trim()) parts.push(state.format.trim());
+  if(state.length.trim()) parts.push('độ dài '+state.length.trim());
+  if(state.style.trim())  parts.push('văn phong '+state.style.trim());
+  let outText = parts.length ? ('Yêu cầu đầu ra: '+parts.join('; ')+'.') : '';
+  const noteTexts = NOTES.filter(n=>state.notes[n.key]).map(n=>n.text);
+  outText = (outText+' '+noteTexts.join(' ')).trim();
+  if(outText) segs.push({i:6,label:'Yêu cầu đầu ra', text:outText});
+  return segs;
+}
+function plainText(){ return segments().map(s=>s.text).join(' '); }
+function filledCount(){ return segments().length; }
+
+/* ---------- Render preview ---------- */
+function renderPreview(){
+  const segs=segments();
+  const body=document.getElementById('pvBody');
+  if(segs.length===0){ body.innerHTML='<div class="pv-empty">Chưa có nội dung. Điền các ô bên trái để xem prompt hình thành tại đây.</div>'; }
+  else if(state.view==='struct'){
+    body.innerHTML = segs.map(s=>`<div class="seg-line B${s.i}"><span class="lab L${s.i}">${s.label}</span><div class="txt">${escapeHtml(s.text)}</div></div>`).join('');
+  } else {
+    body.innerHTML = `<div class="plain">${escapeHtml(plainText())}</div>`;
+  }
+  // meter
+  const fc=filledCount();
+  document.querySelectorAll('#meter .seg').forEach(seg=>{
+    const i=seg.getAttribute('data-i');
+    const on = segs.some(s=>String(s.i)===i);
+    seg.className = 'seg' + (on?(' on'+i):'');
+  });
+  document.getElementById('cnt').textContent = fc+'/6 thành phần';
+  const lbl=document.getElementById('meterLbl');
+  if(fc===0) lbl.textContent='Hãy bắt đầu bằng việc chọn loại công việc ở bên trên.';
+  else if(fc<6) lbl.textContent='Prompt đã có '+fc+'/6 thành phần — bổ sung để đầy đủ hơn.';
+  else lbl.textContent='Prompt đầy đủ 6/6 thành phần. Bấm Sao chép để dùng.';
+}
+function escapeHtml(s){ return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+/* ---------- Build form ---------- */
+function buildForm(){
+  const grid=document.getElementById('taskGrid');
+  grid.innerHTML = TASKS.map(t=>`<button class="task" data-task="${t.id}" aria-pressed="false">
+      <span class="dot">${ICO[t.icon]}</span><span class="tname">${t.label}</span></button>`).join('');
+  grid.querySelectorAll('.task').forEach(b=> b.addEventListener('click',()=>loadTask(b.dataset.task)));
+
+  const blocks=document.getElementById('blocks');
+  let html='';
+  COMPS.forEach(c=>{
+    html+=`<div class="block b${c.n}"><div class="block-head"><span class="num">${c.n}</span><span class="title">${c.title}</span></div>
+      <div class="hint">${c.hint}</div>
+      <textarea id="f_${c.key}" placeholder="${c.ph}" rows="2" aria-label="${c.title}"></textarea>`;
+    if(c.chips && c.chips.length){
+      html+=`<div class="chips">`+c.chips.map(ch=>`<button type="button" class="chip" data-field="${c.key}" data-val="${escapeHtml(ch)}"${c.chipPrefix?` data-prefix="${escapeHtml(c.chipPrefix)}"`:''}>${ch}</button>`).join('')+`</div>`;
+    }
+    html+=`</div>`;
+  });
+  // block 6 output
+  html+=`<div class="block b6"><div class="block-head"><span class="num">6</span><span class="title">Yêu cầu đầu ra</span></div>
+    <div class="hint">Định dạng, độ dài, văn phong và lưu ý kiểm soát chất lượng.</div>`;
+  ['format','length','style'].forEach(k=>{
+    const o=OUT[k];
+    html+=`<div class="field-mini">${o.label}</div><textarea id="f_${k}" placeholder="${o.ph}" rows="2" aria-label="${o.label}"></textarea>`;
+    html+=`<div class="chips">`+o.chips.map(ch=>`<button type="button" class="chip" data-field="${k}" data-val="${escapeHtml(ch)}">${ch}</button>`).join('')+`</div>`;
+  });
+  html+=`<div class="field-mini">Lưu ý kiểm soát</div><div class="checks">`+
+    NOTES.map(n=>`<label class="check"><input type="checkbox" id="n_${n.key}"><span>${n.text}</span></label>`).join('')+`</div>`;
+  html+=`</div>`;
+  blocks.innerHTML=html;
+
+  // bind inputs
+  ['role','task','goal','context','data','format','length','style'].forEach(k=>{
+    document.getElementById('f_'+k).addEventListener('input',e=>{ state[k]=e.target.value; renderPreview(); });
+  });
+  NOTES.forEach(n=>{
+    document.getElementById('n_'+n.key).addEventListener('change',e=>{ state.notes[n.key]=e.target.checked; renderPreview(); });
+  });
+  // chips
+  blocks.querySelectorAll('.chip').forEach(ch=>ch.addEventListener('click',()=>{
+    const f=ch.dataset.field, val=(ch.dataset.prefix||'')+ch.dataset.val;
+    const el=document.getElementById('f_'+f);
+    el.value = el.value.trim() ? (el.value.trim().replace(/[.;]$/,'')+'; '+val) : val;
+    state[f]=el.value; renderPreview(); el.focus();
+  }));
+}
+
+function loadTask(id){
+  const t=TASKS.find(x=>x.id===id); if(!t) return;
+  state.taskId=id;
+  ['role','task','goal','context','data','format','length','style'].forEach(k=>{ state[k]=t[k]||''; const el=document.getElementById('f_'+k); if(el) el.value=state[k]; });
+  state.notes={...t.notes};
+  NOTES.forEach(n=>{ const el=document.getElementById('n_'+n.key); if(el) el.checked=!!state.notes[n.key]; });
+  document.querySelectorAll('.task').forEach(b=>b.setAttribute('aria-pressed', b.dataset.task===id ? 'true':'false'));
+  renderPreview();
+  // switch to build tab if loaded from library
+  selectTab('build');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ---------- Copy / download / reset ---------- */
+function copyPrompt(){
+  const txt=plainText();
+  if(!txt){ showToast('Chưa có nội dung để sao chép'); return; }
+  const done=()=>showToast('Đã sao chép prompt');
+  if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).then(done).catch(()=>fallbackCopy(txt,done)); }
+  else fallbackCopy(txt,done);
+}
+function fallbackCopy(txt,cb){
+  const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try{ document.execCommand('copy'); cb(); }catch(e){ showToast('Không sao chép được — hãy chọn và sao thủ công'); }
+  document.body.removeChild(ta);
+}
+function downloadTxt(){
+  const txt=plainText(); if(!txt){ showToast('Chưa có nội dung để tải'); return; }
+  const blob=new Blob([txt],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='prompt.txt';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(a.href);
+  showToast('Đã tải prompt.txt');
+}
+function resetAll(){
+  state={role:'',task:'',goal:'',context:'',data:'',format:'',length:'',style:'',notes:{noDeduce:false,selfCheck:false,noFabricate:false},taskId:null,view:state.view};
+  ['role','task','goal','context','data','format','length','style'].forEach(k=>{ const el=document.getElementById('f_'+k); if(el) el.value=''; });
+  NOTES.forEach(n=>{ const el=document.getElementById('n_'+n.key); if(el) el.checked=false; });
+  document.querySelectorAll('.task').forEach(b=>b.setAttribute('aria-pressed','false'));
+  renderPreview();
+}
+let toastT;
+function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* ---------- View toggle ---------- */
+function setView(v){
+  state.view=v;
+  document.getElementById('vtStruct').setAttribute('aria-pressed', v==='struct'?'true':'false');
+  document.getElementById('vtPlain').setAttribute('aria-pressed', v==='plain'?'true':'false');
+  renderPreview();
+}
+
+/* ---------- Library ---------- */
+function buildLibrary(){
+  const grid=document.getElementById('libGrid');
+  grid.innerHTML = TASKS.map(t=>{
+    // assemble full prompt from defaults
+    const tmp={...state}; Object.assign(tmp,{role:t.role,task:t.task,goal:t.goal,context:t.context,data:t.data,format:t.format,length:t.length,style:t.style,notes:t.notes});
+    const txt = assembleFrom(tmp);
+    return `<div class="lib-card"><h3><span class="pin">${ICO[t.icon]}</span>${t.label}</h3>
+      <div class="lib-text">${escapeHtml(txt)}</div>
+      <div class="lib-actions">
+        <button class="btn btn-primary" data-copy="${escapeHtml(txt)}">Sao chép</button>
+        <button class="btn btn-ghost" data-open="${t.id}">Mở trong trình tạo</button>
+      </div></div>`;
+  }).join('');
+  grid.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>loadTask(b.dataset.open)));
+  grid.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{
+    const txt=b.getAttribute('data-copy');
+    if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(txt).then(()=>showToast('Đã sao chép prompt')).catch(()=>fallbackCopy(txt,()=>showToast('Đã sao chép prompt'))); }
+    else fallbackCopy(txt,()=>showToast('Đã sao chép prompt'));
+  }));
+}
+function assembleFrom(s){
+  const segs=[];
+  if(s.role&&s.role.trim()) segs.push('Bạn là '+s.role.trim()+'.');
+  if(s.task&&s.task.trim()) segs.push('Hãy '+lcFirst(s.task.trim())+'.');
+  if(s.goal&&s.goal.trim()) segs.push('Mục tiêu: '+s.goal.trim()+'.');
+  if(s.context&&s.context.trim()) segs.push('Bối cảnh: '+s.context.trim()+'.');
+  if(s.data&&s.data.trim()) segs.push('Dữ liệu: '+s.data.trim());
+  const parts=[];
+  if(s.format&&s.format.trim()) parts.push(s.format.trim());
+  if(s.length&&s.length.trim()) parts.push('độ dài '+s.length.trim());
+  if(s.style&&s.style.trim()) parts.push('văn phong '+s.style.trim());
+  let out=parts.length?('Yêu cầu đầu ra: '+parts.join('; ')+'.'):'';
+  const nt=NOTES.filter(n=>s.notes&&s.notes[n.key]).map(n=>n.text);
+  out=(out+' '+nt.join(' ')).trim();
+  if(out) segs.push(out);
+  return segs.join(' ');
+}
+
+/* ---------- Tabs ---------- */
+function selectTab(which){
+  const map={build:['tab-build','panel-build'],lib:['tab-lib','panel-lib'],tips:['tab-tips','panel-tips']};
+  Object.keys(map).forEach(k=>{
+    const [tab,panel]=map[k];
+    const sel = k===which;
+    document.getElementById(tab).setAttribute('aria-selected', sel?'true':'false');
+    document.getElementById(panel).classList.toggle('active', sel);
+  });
+}
+document.getElementById('tab-build').addEventListener('click',()=>selectTab('build'));
+document.getElementById('tab-lib').addEventListener('click',()=>selectTab('lib'));
+document.getElementById('tab-tips').addEventListener('click',()=>selectTab('tips'));
+
+/* ---------- Init ---------- */
+buildForm();
+buildLibrary();
+renderPreview();
+document.getElementById('copyBtn').addEventListener('click',copyPrompt);
+document.getElementById('copyBtnM').addEventListener('click',copyPrompt);
+document.getElementById('dlBtn').addEventListener('click',downloadTxt);
+document.getElementById('resetBtn').addEventListener('click',resetAll);
+document.getElementById('vtStruct').addEventListener('click',()=>setView('struct'));
+document.getElementById('vtPlain').addEventListener('click',()=>setView('plain'));
+document.getElementById('toPreviewM').addEventListener('click',()=>document.querySelector('.preview').scrollIntoView({behavior:'smooth'}));
+</script>
+</body>
+</html>
